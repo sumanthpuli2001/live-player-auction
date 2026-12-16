@@ -3,11 +3,11 @@
 ## Setup
 - [x] Java 17, Maven, Git
 - [x] Docker + Redis
-- [x] MySQL 8 (port 3307), database ipl_auction
+- [x] MySQL 8 (port 3307), database live_player_auction
 
-## Week 
-- [ ] Prompt 1: Project setup
-- [ ] Prompt 2: Entities
+## Week 1
+- [x] Prompt 1: Project setup
+- [x] Prompt 2: Entities
 - [ ] Prompt 3: JWT security
 - [ ] Prompt 4: Team and player CRUD
 - [ ] Prompt 5: Exception handling and Swagger
