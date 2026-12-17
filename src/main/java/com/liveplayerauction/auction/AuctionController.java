@@ -54,4 +54,17 @@ public class AuctionController {
         return auctionService.getPlayers(id);
     }
 
+
+    @PostMapping("/{id}/start")
+    @PreAuthorize("hasAnyRole('ADMIN','AUCTIONEER')")
+    public AuctionResponse start(@PathVariable Long id) {
+        return auctionService.start(id);
+    }
+
+    @PostMapping("/players/{auctionPlayerId}/open")
+    @PreAuthorize("hasAnyRole('ADMIN','AUCTIONEER')")
+    public AuctionPlayerResponse openPlayer(@PathVariable Long auctionPlayerId) {
+        return auctionService.openPlayer(auctionPlayerId);
+    }
+
 }

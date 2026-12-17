@@ -11,6 +11,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.NoSuchElementException;
 
@@ -18,9 +19,12 @@ import java.util.NoSuchElementException;
 @RequiredArgsConstructor
 public class AuctionService {
 
+    private static final long BIDDING_SECONDS = 30;
+
     private final AuctionRepository auctionRepository;
     private final AuctionPlayerRepository auctionPlayerRepository;
     private final PlayerRepository playerRepository;
+    private final RedisBidRepository redisBidRepository;
 
     public AuctionResponse create(AuctionRequest request) {
         Auction auction = Auction.builder()
@@ -64,6 +68,45 @@ public class AuctionService {
         findAuction(auctionId);
         return auctionPlayerRepository.findByAuctionIdOrderByOrderNoAsc(auctionId)
                 .stream().map(this::toPlayerResponse).toList();
+    }
+
+    @Transactional
+    public AuctionResponse start(Long auctionId) {
+        Auction auction = findAuction(auctionId);
+        if (auction.getStatus() != AuctionStatus.CREATED) {
+            throw new IllegalArgumentException("Only a CREATED auction can be started");
+        }
+        if (auctionPlayerRepository.countByAuctionId(auctionId) == 0) {
+            throw new IllegalArgumentException("Add players before starting the auction");
+        }
+        auction.setStatus(AuctionStatus.LIVE);
+        return toResponse(auctionRepository.save(auction));
+    }
+
+    @Transactional
+    public AuctionPlayerResponse openPlayer(Long auctionPlayerId) {
+        AuctionPlayer ap = auctionPlayerRepository.findById(auctionPlayerId)
+                .orElseThrow(() -> new NoSuchElementException(
+                        "Auction player not found with id " + auctionPlayerId));
+        Long auctionId = ap.getAuction().getId();
+
+        if (ap.getAuction().getStatus() != AuctionStatus.LIVE) {
+            throw new IllegalArgumentException("Auction is not live");
+        }
+        if (ap.getStatus() != AuctionPlayerStatus.PENDING) {
+            throw new IllegalArgumentException("Player is not PENDING");
+        }
+        if (auctionPlayerRepository.existsByAuctionIdAndStatus(auctionId, AuctionPlayerStatus.LIVE)) {
+            throw new IllegalArgumentException("Another player is already live");
+        }
+
+        Instant endsAt = Instant.now().plusSeconds(BIDDING_SECONDS);
+        ap.setStatus(AuctionPlayerStatus.LIVE);
+        ap.setEndsAt(endsAt);
+        auctionPlayerRepository.save(ap);
+
+        redisBidRepository.open(ap.getId(), ap.getPlayer().getBasePrice(), endsAt.toEpochMilli());
+        return toPlayerResponse(ap);
     }
 
     private Auction findAuction(Long id) {
