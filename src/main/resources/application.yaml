@@ -10,3 +10,7 @@ spring:
     hibernate:
       ddl-auto: update
     show-sql: true
+
+jwt:
+  secret: ${JWT_SECRET:ThisIsADevelopmentSecretKeyForLivePlayerAuction2026ChangeInProduction}
+  expiration-ms: 86400000
