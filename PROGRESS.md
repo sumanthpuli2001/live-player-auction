@@ -1,23 +1,22 @@
-# Live Player Auction
+# Live Player Auction - Progress
 
-Real-time player auction backend built with Spring Boot.
+## Setup
+- [x] Java 17, Maven, Git
+- [x] Docker + Redis
+- [x] MySQL 8 (port 3307), database live_player_auction
 
-## Tech stack
-Java 17, Spring Boot 4, Spring Security + JWT, Spring Data JPA, MySQL 8, Swagger (Springdoc), JUnit 5, Mockito
+## Week 1
+- [x] Prompt 1: Project setup
+- [x] Prompt 2: Entities
+- [x] Prompt 3: JWT security
+- [x] Prompt 4: Team and player CRUD
+- [x] Prompt 5: Exception handling and Swagger
+- [x] Prompt 6: Basic tests
 
-## Features so far
-- Register and login with JWT, 3 roles: ADMIN, AUCTIONEER, TEAM_OWNER
-- Player and team CRUD with pagination and role-based access
-- Clean global error handling
-- Swagger UI with JWT authorize button
-- Unit tests for auth and team services
-
-## Run locally
-1. Create MySQL database `live_player_auction`
-2. Set environment variable `DB_PASSWORD`
-3. Run `LivePlayerAuctionApplication`
-4. Open http://localhost:8080/swagger-ui.html
-
-## Roadmap
-- Week 2: auction, Redis live bidding with Lua script, bid rules
-- Week 3: WebSocket live updates, timer, auto-extend, demo page
+## Week 2
+- [x] Redis setup
+- [x] Auction and auction player entities
+- [x] Start auction, open player (live state in Redis)
+- [x] Lua script for atomic bids
+- [ ] Bid API with budget, squad and foreign rules
+- [ ] Tests for bid rules
