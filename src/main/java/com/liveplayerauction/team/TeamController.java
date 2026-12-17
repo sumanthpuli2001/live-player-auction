@@ -4,6 +4,7 @@ import com.liveplayerauction.team.dto.TeamRequest;
 import com.liveplayerauction.team.dto.TeamResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -26,7 +27,7 @@ public class TeamController {
     }
 
     @GetMapping
-    public Page<TeamResponse> getAll(@PageableDefault(size = 10, sort = "id") Pageable pageable) {
+    public Page<TeamResponse> getAll(@ParameterObject @PageableDefault(size = 10, sort = "id") Pageable pageable) {
         return teamService.getAll(pageable);
     }
 

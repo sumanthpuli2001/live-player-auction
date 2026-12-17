@@ -4,6 +4,7 @@ import com.liveplayerauction.player.dto.PlayerRequest;
 import com.liveplayerauction.player.dto.PlayerResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -26,7 +27,7 @@ public class PlayerController {
     }
 
     @GetMapping
-    public Page<PlayerResponse> getAll(@PageableDefault(size = 10, sort = "id") Pageable pageable) {
+    public Page<PlayerResponse> getAll(@ParameterObject @PageableDefault(size = 10, sort = "id") Pageable pageable) {
         return playerService.getAll(pageable);
     }
 

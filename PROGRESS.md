@@ -10,5 +10,5 @@
 - [x] Prompt 2: Entities
 - [x] Prompt 3: JWT security
 - [x] Prompt 4: Team and player CRUD
-- [ ] Prompt 5: Exception handling and Swagger
+- [x] Prompt 5: Exception handling and Swagger
 - [ ] Prompt 6: Basic tests
