@@ -1,0 +1,47 @@
+package com.liveplayerauction.auction;
+
+import com.liveplayerauction.team.Team;
+import com.liveplayerauction.team.TeamRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class AuctionClosingService {
+
+    private final AuctionPlayerRepository auctionPlayerRepository;
+    private final TeamRepository teamRepository;
+    private final RedisBidRepository redisBidRepository;
+
+    @Transactional
+    public void closePlayer(Long auctionPlayerId) {
+        AuctionPlayer ap = auctionPlayerRepository.findById(auctionPlayerId).orElse(null);
+        if (ap == null || ap.getStatus() != AuctionPlayerStatus.LIVE) {
+            return;
+        }
+
+        redisBidRepository.close(auctionPlayerId);
+        LiveBidState state = redisBidRepository.get(auctionPlayerId);
+
+        if (state == null || state.highestTeamId() == 0) {
+            ap.setStatus(AuctionPlayerStatus.UNSOLD);
+            log.info("Player {} UNSOLD", ap.getPlayer().getName());
+        } else {
+            Team team = teamRepository.findById(state.highestTeamId()).orElseThrow();
+            team.setRemainingBudget(team.getRemainingBudget() - state.highestBid());
+            teamRepository.save(team);
+
+            ap.setStatus(AuctionPlayerStatus.SOLD);
+            ap.setSoldPrice(state.highestBid());
+            ap.setSoldToTeam(team);
+            log.info("Player {} SOLD to {} for {} lakh",
+                    ap.getPlayer().getName(), team.getName(), state.highestBid());
+        }
+
+        auctionPlayerRepository.save(ap);
+        redisBidRepository.delete(auctionPlayerId);
+    }
+}

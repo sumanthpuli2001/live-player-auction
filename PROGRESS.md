@@ -20,3 +20,9 @@
 - [x] Lua script for atomic bids
 - [x] Bid API with budget, squad and foreign rules
 - [x] Tests for bid rules
+
+## Week 3
+- [x] Scheduler closes player (SOLD or UNSOLD), budget updated
+- [ ] Auto-extend timer in last 10 seconds
+- [ ] WebSocket live updates
+- [ ] Demo page with 3 teams

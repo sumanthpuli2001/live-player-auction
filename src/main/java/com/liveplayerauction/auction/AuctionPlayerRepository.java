@@ -2,7 +2,9 @@ package com.liveplayerauction.auction;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.List;
 
 public interface AuctionPlayerRepository extends JpaRepository<AuctionPlayer, Long> {
@@ -18,10 +20,12 @@ public interface AuctionPlayerRepository extends JpaRepository<AuctionPlayer, Lo
     long countByAuctionIdAndSoldToTeamIdAndStatus(Long auctionId, Long teamId,
                                                   AuctionPlayerStatus status);
 
+    List<AuctionPlayer> findByStatus(AuctionPlayerStatus status);
+
     @Query("select count(ap) from AuctionPlayer ap "
             + "where ap.auction.id = :auctionId and ap.soldToTeam.id = :teamId "
             + "and ap.status = com.liveplayerauction.auction.AuctionPlayerStatus.SOLD "
             + "and ap.player.foreignPlayer = true")
-    long countForeignBought(@org.springframework.data.repository.query.Param("auctionId") Long auctionId,
-                            @org.springframework.data.repository.query.Param("teamId") Long teamId);
+    long countForeignBought(@Param("auctionId") Long auctionId,
+                            @Param("teamId") Long teamId);
 }
