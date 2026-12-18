@@ -19,7 +19,7 @@ import java.util.NoSuchElementException;
 @RequiredArgsConstructor
 public class AuctionService {
 
-    private static final long BIDDING_SECONDS = 30;
+    private static final long BIDDING_SECONDS = 600;
 
     private final AuctionRepository auctionRepository;
     private final AuctionPlayerRepository auctionPlayerRepository;

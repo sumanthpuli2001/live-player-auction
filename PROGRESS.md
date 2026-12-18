@@ -18,5 +18,5 @@
 - [x] Auction and auction player entities
 - [x] Start auction, open player (live state in Redis)
 - [x] Lua script for atomic bids
-- [ ] Bid API with budget, squad and foreign rules
+- [x] Bid API with budget, squad and foreign rules
 - [ ] Tests for bid rules
