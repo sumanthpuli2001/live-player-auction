@@ -40,6 +40,9 @@ class BidServiceTest {
     @Mock
     private BidIncrementService bidIncrementService;
 
+    @Mock
+    private AuctionEventPublisher eventPublisher;
+
     @InjectMocks
     private BidService bidService;
 

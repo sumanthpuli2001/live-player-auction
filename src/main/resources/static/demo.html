@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Live Player Auction</title>
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7/bundles/stomp.umd.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 20px; }
+        h1 { text-align: center; }
+        .card { background: #1e293b; border-radius: 10px; padding: 20px; max-width: 600px; margin: 15px auto; }
+        .big { font-size: 40px; font-weight: bold; color: #22c55e; }
+        .timer { font-size: 32px; color: #facc15; }
+        .sold { color: #22c55e; font-size: 24px; font-weight: bold; }
+        .unsold { color: #ef4444; font-size: 24px; font-weight: bold; }
+        input, button { padding: 8px; margin: 4px 0; width: 100%; box-sizing: border-box; }
+        button { background: #3b82f6; color: white; border: none; cursor: pointer; border-radius: 5px; }
+        #log div { padding: 4px 0; border-bottom: 1px solid #334155; }
+        #status { text-align: center; }
+    </style>
+</head>
+<body>
+<h1>Live Player Auction</h1>
+<div id="status">Connecting...</div>
+
+<div class="card">
+    <label>Auction id</label>
+    <input id="auctionId" value="1">
+    <button onclick="connect()">Connect</button>
+</div>
+
+<div class="card">
+    <div id="player">Waiting for a bid...</div>
+    <div class="big" id="amount">-</div>
+    <div id="team"></div>
+    <div class="timer" id="timer"></div>
+    <div id="result"></div>
+</div>
+
+<div class="card">
+    <h3>Place a bid (TEAM_OWNER)</h3>
+    <input id="token" placeholder="Paste TEAM_OWNER token">
+    <input id="auctionPlayerId" placeholder="Auction player id" value="1">
+    <input id="bidAmount" placeholder="Amount in lakh">
+    <button onclick="placeBid()">Bid</button>
+    <div id="bidMsg"></div>
+</div>
+
+<div class="card">
+    <h3>Bid history</h3>
+    <div id="log"></div>
+</div>
+
+<script>
+    let client = null;
+    let endsAt = 0;
+
+    function connect() {
+        if (client) { client.deactivate(); }
+        const id = document.getElementById('auctionId').value;
+        client = new StompJs.Client({
+            webSocketFactory: () => new SockJS('/ws'),
+            reconnectDelay: 3000,
+            onConnect: () => {
+                document.getElementById('status').innerText = 'Connected to auction ' + id;
+                client.subscribe('/topic/auction/' + id + '/bid', msg => showBid(JSON.parse(msg.body)));
+                client.subscribe('/topic/auction/' + id + '/result', msg => showResult(JSON.parse(msg.body)));
+            },
+            onStompError: f => document.getElementById('status').innerText = 'Error: ' + f.headers['message'],
+            onWebSocketClose: () => document.getElementById('status').innerText = 'Disconnected, retrying...'
+        });
+        client.activate();
+    }
+
+    function showBid(b) {
+        document.getElementById('player').innerText = b.playerName;
+        document.getElementById('amount').innerText = b.amount + ' lakh';
+        document.getElementById('team').innerText = 'Highest bidder: ' + b.teamName;
+        document.getElementById('result').innerText = '';
+        endsAt = b.endsAtMillis;
+        const row = document.createElement('div');
+        row.innerText = new Date().toLocaleTimeString() + '  ' + b.teamName + ' bid ' + b.amount + ' lakh';
+        document.getElementById('log').prepend(row);
+    }
+
+    function showResult(r) {
+        endsAt = 0;
+        document.getElementById('timer').innerText = '';
+        const el = document.getElementById('result');
+        if (r.status === 'SOLD') {
+            el.className = 'sold';
+            el.innerText = r.playerName + ' SOLD to ' + r.soldToTeam + ' for ' + r.soldPrice + ' lakh';
+        } else {
+            el.className = 'unsold';
+            el.innerText = r.playerName + ' UNSOLD';
+        }
+    }
+
+    setInterval(() => {
+        if (endsAt > 0) {
+            const s = Math.max(0, Math.round((endsAt - Date.now()) / 1000));
+            document.getElementById('timer').innerText = 'Time left: ' + s + 's';
+        }
+    }, 500);
+
+    async function placeBid() {
+        const res = await fetch('/bids', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + document.getElementById('token').value.trim() },
+            body: JSON.stringify({
+                auctionPlayerId: Number(document.getElementById('auctionPlayerId').value),
+                amount: Number(document.getElementById('bidAmount').value),
+                idempotencyKey: 'bid-' + Date.now()
+            })
+        });
+        const data = await res.json().catch(() => ({}));
+        document.getElementById('bidMsg').innerText = res.ok ? 'Bid accepted' : (data.message || 'Error ' + res.status);
+    }
+
+    connect();
+</script>
+</body>
+</html>

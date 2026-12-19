@@ -1,5 +1,6 @@
 package com.liveplayerauction.auction;
 
+import com.liveplayerauction.auction.dto.BidEvent;
 import com.liveplayerauction.auction.dto.BidRequest;
 import com.liveplayerauction.auction.dto.BidResponse;
 import com.liveplayerauction.team.Team;
@@ -20,19 +21,17 @@ public class BidService {
     private final TeamRepository teamRepository;
     private final RedisBidRepository redisBidRepository;
     private final BidIncrementService bidIncrementService;
+    private final AuctionEventPublisher eventPublisher;
 
     @Transactional
     public BidResponse placeBid(String ownerEmail, BidRequest request) {
-        // 1. Find the team of the logged-in user
         Team team = teamRepository.findByOwnerEmail(ownerEmail)
                 .orElseThrow(() -> new NoSuchElementException("You do not own a team"));
 
-        // 2. Reject a repeated request (double click)
         if (bidRepository.existsByIdempotencyKey(request.idempotencyKey())) {
             throw new IllegalArgumentException("Duplicate bid request");
         }
 
-        // 3. The player must be live right now
         AuctionPlayer ap = auctionPlayerRepository.findById(request.auctionPlayerId())
                 .orElseThrow(() -> new NoSuchElementException(
                         "Auction player not found with id " + request.auctionPlayerId()));
@@ -42,20 +41,17 @@ public class BidService {
 
         Long auctionId = ap.getAuction().getId();
 
-        // 4. Budget rule
         if (request.amount() > team.getRemainingBudget()) {
             throw new IllegalArgumentException("Not enough budget. Remaining: "
                     + team.getRemainingBudget() + " lakh");
         }
 
-        // 5. Squad size rule
         long bought = auctionPlayerRepository.countByAuctionIdAndSoldToTeamIdAndStatus(
                 auctionId, team.getId(), AuctionPlayerStatus.SOLD);
         if (bought >= team.getMaxSquad()) {
             throw new IllegalArgumentException("Your squad is full");
         }
 
-        // 6. Foreign player rule
         if (ap.getPlayer().isForeignPlayer()) {
             long foreign = auctionPlayerRepository.countForeignBought(auctionId, team.getId());
             if (foreign >= team.getMaxForeign()) {
@@ -63,7 +59,6 @@ public class BidService {
             }
         }
 
-        // 7. Atomic check and update in Redis (Lua script)
         long increment = bidIncrementService.incrementFor(request.amount());
         long result = redisBidRepository.placeBid(ap.getId(), team.getId(),
                 request.amount(), increment);
@@ -72,7 +67,6 @@ public class BidService {
             throw new IllegalArgumentException(messageFor(result));
         }
 
-        // 8. Save the accepted bid
         bidRepository.save(Bid.builder()
                 .auctionPlayer(ap)
                 .team(team)
@@ -80,6 +74,13 @@ public class BidService {
                 .idempotencyKey(request.idempotencyKey())
                 .createdAt(Instant.now())
                 .build());
+
+        // Push the new highest bid to every connected screen
+        LiveBidState state = redisBidRepository.get(ap.getId());
+        long endsAt = state == null ? 0 : state.endsAtMillis();
+        eventPublisher.publishBid(auctionId, new BidEvent(ap.getId(), ap.getPlayer().getName(),
+                team.getId(), team.getName(), request.amount(),
+                request.amount() + increment, endsAt));
 
         return new BidResponse(ap.getId(), team.getId(), team.getName(),
                 request.amount(), request.amount() + increment);
