@@ -7,6 +7,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -23,9 +25,16 @@ public class AuctionClosingService {
             return;
         }
 
+        // 1. Stop new bids first
         redisBidRepository.close(auctionPlayerId);
-        LiveBidState state = redisBidRepository.get(auctionPlayerId);
 
+        // 2. Read the final state
+        LiveBidState state = redisBidRepository.get(auctionPlayerId);
+        if (state != null) {
+            ap.setEndsAt(Instant.ofEpochMilli(state.endsAtMillis()));
+        }
+
+        // 3. Decide the result
         if (state == null || state.highestTeamId() == 0) {
             ap.setStatus(AuctionPlayerStatus.UNSOLD);
             log.info("Player {} UNSOLD", ap.getPlayer().getName());
@@ -42,6 +51,8 @@ public class AuctionClosingService {
         }
 
         auctionPlayerRepository.save(ap);
+
+        // 4. Remove the live state
         redisBidRepository.delete(auctionPlayerId);
     }
 }

@@ -55,10 +55,15 @@ public class RedisBidRepository {
     }
 
     /** Returns 1 if accepted, or a negative code explaining why it was rejected. */
+    private static final long EXTEND_WINDOW_MILLIS = 10_000; // last 10 seconds
+    private static final long EXTENSION_MILLIS = 30_000;      // add 30 seconds
+
+    /** Returns 1 if accepted, or a negative code explaining why it was rejected. */
     public long placeBid(Long auctionPlayerId, Long teamId, long amount, long increment) {
         Long result = redis.execute(placeBidScript, List.of(key(auctionPlayerId)),
                 String.valueOf(teamId), String.valueOf(amount),
-                String.valueOf(increment), String.valueOf(System.currentTimeMillis()));
+                String.valueOf(increment), String.valueOf(System.currentTimeMillis()),
+                String.valueOf(EXTEND_WINDOW_MILLIS), String.valueOf(EXTENSION_MILLIS));
         if (result == null) {
             return -1L;
         }

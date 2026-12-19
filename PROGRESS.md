@@ -23,6 +23,6 @@
 
 ## Week 3
 - [x] Scheduler closes player (SOLD or UNSOLD), budget updated
-- [ ] Auto-extend timer in last 10 seconds
+- [x] Auto-extend timer in last 10 seconds
 - [ ] WebSocket live updates
 - [ ] Demo page with 3 teams
