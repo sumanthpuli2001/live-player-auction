@@ -26,5 +26,5 @@
 - [x] Auto-extend timer in last 10 seconds
 - [x] WebSocket live updates
 - [x] Demo page
-- [ ] Second team to test two teams bidding live
+- [x] Second team to test two teams bidding live
 - [ ] Final README with demo steps
