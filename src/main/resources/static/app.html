@@ -2,85 +2,180 @@
 <html>
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Live Player Auction</title>
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7/bundles/stomp.umd.min.js"></script>
     <style>
-        body { font-family: Arial, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 20px; }
-        h1 { text-align: center; }
-        .card { background: #1e293b; border-radius: 10px; padding: 20px; max-width: 500px; margin: 15px auto; }
-        input, button { padding: 10px; margin: 5px 0; width: 100%; box-sizing: border-box; }
-        button { background: #3b82f6; color: white; border: none; cursor: pointer; border-radius: 5px; }
-        .error { color: #ef4444; }
-        .ok { color: #22c55e; }
-        .hidden { display: none; }
-        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-        td, th { padding: 6px; border-bottom: 1px solid #334155; text-align: left; font-size: 14px; }
-        .small { padding: 5px; width: auto; margin: 0; }
+        :root { --bg:#0b1220; --card:#131c2e; --line:#243049; --text:#e5e7eb; --muted:#94a3b8;
+            --blue:#3b82f6; --green:#22c55e; --red:#ef4444; --gold:#facc15; }
+        * { box-sizing: border-box; }
+        body { margin:0; font-family: 'Segoe UI', Arial, sans-serif; background: var(--bg); color: var(--text); }
+        header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;
+            padding:14px 28px; background: linear-gradient(90deg,#1e3a8a,#312e81); }
+        header h1 { margin:0; font-size:22px; letter-spacing:.5px; }
+        .chip { background:rgba(255,255,255,.15); padding:6px 12px; border-radius:20px; font-size:14px; margin-left:6px; }
+        .wrap { max-width:1000px; margin:20px auto; padding:0 16px; }
+        .grid { display:grid; grid-template-columns: 1.4fr 1fr; gap:16px; }
+        @media (max-width:800px){ .grid { grid-template-columns:1fr; } }
+        .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; margin-bottom:16px; }
+        .card h3 { margin:0 0 12px; font-size:15px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; }
+        input { width:100%; padding:11px; margin:5px 0 10px; border-radius:8px; border:1px solid var(--line);
+            background:#0b1220; color:var(--text); font-size:15px; }
+        button { width:100%; padding:11px; border:none; border-radius:8px; background:var(--blue); color:#fff;
+            font-size:15px; cursor:pointer; }
+        button:hover { filter:brightness(1.1); }
+        button.small { width:auto; padding:5px 12px; font-size:13px; }
+        button.ghost { background:transparent; border:1px solid var(--line); }
+        .hidden { display:none; }
+        .ok { color:var(--green); } .error { color:var(--red); }
+        .player { font-size:26px; font-weight:700; }
+        .price { font-size:54px; font-weight:800; color:var(--green); line-height:1.1; }
+        .sub { color:var(--muted); font-size:14px; }
+        .timer { font-size:30px; font-weight:700; color:var(--gold); margin-top:8px; }
+        .timer.urgent { color:var(--red); }
+        .banner { margin-top:12px; padding:10px 14px; border-radius:10px; font-weight:600; display:none; }
+        .banner.lead { display:block; background:rgba(34,197,94,.15); color:var(--green); }
+        .banner.out { display:block; background:rgba(239,68,68,.15); color:var(--red); }
+        .banner.sold { display:block; background:rgba(250,204,21,.15); color:var(--gold); font-size:18px; }
+        .team-pill { display:inline-block; padding:3px 10px; border-radius:14px; font-weight:600; font-size:14px; }
+        .row { display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); font-size:14px; }
+        table { width:100%; border-collapse:collapse; }
+        td, th { padding:8px 4px; border-bottom:1px solid var(--line); text-align:left; font-size:14px; }
+        th { color:var(--muted); font-weight:600; }
+        .live-dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--red); margin-right:6px; }
     </style>
 </head>
 <body>
-<h1>Live Player Auction</h1>
+<header>
+    <h1>🏏 Live Player Auction</h1>
+    <div id="userBar" class="hidden">
+        <span class="chip" id="chipUser"></span>
+        <span class="chip hidden" id="chipTeam"></span>
+        <span class="chip hidden" id="chipBudget"></span>
+        <button class="small ghost" style="margin-left:8px;color:#fff" onclick="logout()">Logout</button>
+    </div>
+</header>
 
-<div class="card" id="loginCard">
-    <h3>Login</h3>
-    <input id="email" placeholder="Email">
-    <input id="password" type="password" placeholder="Password">
-    <button onclick="login()">Login</button>
-    <div id="loginMsg" class="error"></div>
-</div>
+<div class="wrap">
 
-<div class="card hidden" id="userCard">
-    <div id="who" class="ok"></div>
-    <button onclick="logout()">Logout</button>
-</div>
+    <div class="card" id="loginCard" style="max-width:400px;margin:40px auto;">
+        <h3>Login</h3>
+        <input id="email" placeholder="Email">
+        <input id="password" type="password" placeholder="Password">
+        <button onclick="login()">Login</button>
+        <div id="loginMsg" class="error" style="margin-top:8px"></div>
+    </div>
 
-<div class="card hidden" id="adminCard">
-    <h3>Admin controls</h3>
-    <label>Auction id</label>
-    <input id="auctionId" value="1">
-    <button onclick="startAuction()">Start auction</button>
-    <button onclick="loadPlayers()">Show players in this auction</button>
-    <table id="playersTable"></table>
-    <div id="adminMsg"></div>
+    <div id="mainArea" class="hidden">
+        <div class="grid">
+            <div>
+                <div class="card">
+                    <h3><span class="live-dot"></span>Live auction <span id="status" class="sub" style="text-transform:none;letter-spacing:0"></span></h3>
+                    <div class="player" id="player">Waiting for a player...</div>
+                    <div class="price" id="amount">-</div>
+                    <div id="team" class="sub"></div>
+                    <div class="timer" id="timer"></div>
+                    <div class="banner" id="banner"></div>
+                </div>
+                <div class="card">
+                    <h3>Bid history</h3>
+                    <div id="log"><div class="sub">No bids yet</div></div>
+                </div>
+            </div>
+
+            <div>
+                <div class="card hidden" id="bidCard">
+                    <h3>Place a bid</h3>
+                    <label class="sub">Auction player id</label>
+                    <input id="auctionPlayerId" value="1" onchange="loadLive()">
+                    <label class="sub">Amount (lakh)</label>
+                    <input id="bidAmount" placeholder="Amount in lakh">
+                    <button onclick="placeBid()">Place bid</button>
+                    <div id="bidMsg" style="margin-top:8px"></div>
+                </div>
+
+                <div class="card hidden" id="adminCard">
+                    <h3>Admin controls</h3>
+                    <label class="sub">Auction id</label>
+                    <input id="auctionId" value="1">
+                    <button onclick="startAuction()">Start auction</button>
+                    <button class="ghost" style="margin-top:8px" onclick="loadPlayers()">Show players</button>
+                    <table id="playersTable" style="margin-top:10px"></table>
+                    <div id="adminMsg" style="margin-top:8px"></div>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 <script>
-    function token() { return localStorage.getItem('token'); }
+    let client = null, endsAt = 0, wsAuction = null, myTeam = null, leader = null;
 
-    function showUser() {
-        const role = localStorage.getItem('role');
+    function token() { return localStorage.getItem('token'); }
+    function role() { return localStorage.getItem('role'); }
+    const $ = id => document.getElementById(id);
+
+    function fmt(l) {
+        if (l >= 100) return (l / 100).toFixed(2).replace(/\.?0+$/, '') + ' Cr';
+        return l + ' L';
+    }
+    function teamColor(name) {
+        let h = 0; for (const c of (name || '')) h = (h * 31 + c.charCodeAt(0)) % 360;
+        return 'hsl(' + h + ',65%,45%)';
+    }
+    function pill(name) {
+        return '<span class="team-pill" style="background:' + teamColor(name) + '">' + name + '</span>';
+    }
+
+    async function showUser() {
         const loggedIn = !!token();
-        document.getElementById('loginCard').classList.toggle('hidden', loggedIn);
-        document.getElementById('userCard').classList.toggle('hidden', !loggedIn);
-        document.getElementById('adminCard').classList.toggle('hidden',
-            !(role === 'ADMIN' || role === 'AUCTIONEER'));
+        const isAdmin = role() === 'ADMIN' || role() === 'AUCTIONEER';
+        const isOwner = role() === 'TEAM_OWNER';
+        $('loginCard').classList.toggle('hidden', loggedIn);
+        $('mainArea').classList.toggle('hidden', !loggedIn);
+        $('userBar').classList.toggle('hidden', !loggedIn);
+        $('adminCard').classList.toggle('hidden', !isAdmin);
+        $('bidCard').classList.toggle('hidden', !isOwner);
         if (loggedIn) {
-            document.getElementById('who').innerText =
-                'Logged in as ' + localStorage.getItem('email') + ' (' + role + ')';
+            $('chipUser').innerText = localStorage.getItem('email') + ' (' + role() + ')';
+            connect(1);
+            if (isOwner) await loadMyTeam();
+            loadLive();
         }
+    }
+
+    async function loadMyTeam() {
+        const r = await api('GET', '/teams/me');
+        if (!r.ok) return;
+        myTeam = r.data;
+        $('chipTeam').innerHTML = '🏏 ' + myTeam.name;
+        $('chipTeam').style.background = teamColor(myTeam.name);
+        $('chipTeam').classList.remove('hidden');
+        $('chipBudget').innerText = '💰 Budget: ' + fmt(myTeam.remainingBudget);
+        $('chipBudget').classList.remove('hidden');
     }
 
     async function login() {
         const res = await fetch('/auth/login', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                email: document.getElementById('email').value.trim(),
-                password: document.getElementById('password').value
-            })
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: $('email').value.trim(), password: $('password').value })
         });
         const data = await res.json().catch(() => ({}));
         if (res.ok) {
             localStorage.setItem('token', data.token);
             localStorage.setItem('email', data.email);
             localStorage.setItem('role', data.role);
-            document.getElementById('loginMsg').innerText = '';
+            $('loginMsg').innerText = '';
             showUser();
-        } else {
-            document.getElementById('loginMsg').innerText = data.message || 'Login failed';
-        }
+        } else { $('loginMsg').innerText = data.message || 'Login failed'; }
     }
 
-    function logout() { localStorage.clear(); showUser(); }
+    function logout() {
+        if (client) { client.deactivate(); client = null; wsAuction = null; }
+        myTeam = null; $('chipTeam').classList.add('hidden'); $('chipBudget').classList.add('hidden');
+        localStorage.clear(); showUser();
+    }
 
     async function api(method, url) {
         const res = await fetch(url, { method, headers: { 'Authorization': 'Bearer ' + token() } });
@@ -88,38 +183,131 @@
         return { ok: res.ok, status: res.status, data };
     }
 
-    function say(text, good) {
-        const el = document.getElementById('adminMsg');
-        el.className = good ? 'ok' : 'error';
-        el.innerText = text;
-    }
+    function say(text, good) { const e = $('adminMsg'); e.className = good ? 'ok' : 'error'; e.innerText = text; }
 
     async function startAuction() {
-        const id = document.getElementById('auctionId').value;
-        const r = await api('POST', '/auctions/' + id + '/start');
+        const r = await api('POST', '/auctions/' + $('auctionId').value + '/start');
         say(r.ok ? 'Auction is LIVE' : (r.data.message || 'Error ' + r.status), r.ok);
     }
 
     async function loadPlayers() {
-        const id = document.getElementById('auctionId').value;
-        const r = await api('GET', '/auctions/' + id + '/players');
-        const t = document.getElementById('playersTable');
+        const r = await api('GET', '/auctions/' + $('auctionId').value + '/players');
+        const t = $('playersTable');
         if (!r.ok) { t.innerHTML = ''; say(r.data.message || 'Error ' + r.status, false); return; }
         let html = '<tr><th>#</th><th>Player</th><th>Status</th><th></th></tr>';
         r.data.forEach(p => {
-            const btn = p.status === 'PENDING'
-                ? '<button class="small" onclick="openPlayer(' + p.id + ')">Open</button>' : '';
+            const btn = p.status === 'PENDING' ? '<button class="small" onclick="openPlayer(' + p.id + ')">Open</button>' : '';
             html += '<tr><td>' + p.orderNo + '</td><td>' + p.playerName + '</td><td>' + p.status
-                + (p.soldToTeam ? ' to ' + p.soldToTeam + ' (' + p.soldPrice + ')' : '')
-                + '</td><td>' + btn + '</td></tr>';
+                + (p.soldToTeam ? ' → ' + p.soldToTeam + ' (' + fmt(p.soldPrice) + ')' : '') + '</td><td>' + btn + '</td></tr>';
         });
         t.innerHTML = html;
     }
 
-    async function openPlayer(auctionPlayerId) {
-        const r = await api('POST', '/auctions/players/' + auctionPlayerId + '/open');
+    async function openPlayer(id) {
+        const r = await api('POST', '/auctions/players/' + id + '/open');
         say(r.ok ? 'Player is LIVE' : (r.data.message || 'Error ' + r.status), r.ok);
-        loadPlayers();
+        $('auctionPlayerId').value = id;
+        $('log').innerHTML = '<div class="sub">No bids yet</div>';
+        loadPlayers(); loadLive();
+    }
+
+    function connect(auctionId) {
+        if (client && wsAuction === auctionId) return;
+        if (client) client.deactivate();
+        wsAuction = auctionId;
+        client = new StompJs.Client({
+            webSocketFactory: () => new SockJS('/ws'), reconnectDelay: 3000,
+            onConnect: () => {
+                $('status').innerText = '· connected';
+                client.subscribe('/topic/auction/' + auctionId + '/bid', m => showBid(JSON.parse(m.body)));
+                client.subscribe('/topic/auction/' + auctionId + '/result', m => showResult(JSON.parse(m.body)));
+            },
+            onWebSocketClose: () => $('status').innerText = '· reconnecting...'
+        });
+        client.activate();
+    }
+
+    function setBanner() {
+        const b = $('banner');
+        if (!myTeam || !leader) { b.className = 'banner'; return; }
+        if (leader === myTeam.name) { b.className = 'banner lead'; b.innerText = '✅ You are the highest bidder'; }
+        else { b.className = 'banner out'; b.innerText = '⚠️ You were outbid. Bid again!'; }
+    }
+
+    async function loadLive() {
+        const id = $('auctionPlayerId').value;
+        if (!token() || !id) return;
+        const r = await api('GET', '/auctions/players/' + id + '/live');
+        if (!r.ok) return;
+        const s = r.data;
+        $('player').innerText = s.playerName;
+        $('banner').className = 'banner';
+        if (s.status === 'LIVE') {
+            $('amount').innerText = s.highestBid > 0 ? fmt(s.highestBid) : 'No bids yet';
+            leader = s.highestTeamName;
+            $('team').innerHTML = leader ? 'Highest bidder: ' + pill(leader) : 'Base price ' + fmt(s.nextMinBid);
+            endsAt = s.endsAtMillis;
+            $('bidAmount').value = s.nextMinBid;
+            setBanner();
+        } else {
+            endsAt = 0; $('timer').innerText = '';
+            $('amount').innerText = s.highestBid > 0 ? fmt(s.highestBid) : '-';
+            $('team').innerText = '';
+            const b = $('banner');
+            if (s.status === 'SOLD') { b.className = 'banner sold'; b.innerText = '🔨 SOLD to ' + s.highestTeamName; }
+            else if (s.status === 'UNSOLD') { b.className = 'banner out'; b.innerText = 'UNSOLD'; }
+            else { b.className = 'banner out'; b.innerText = 'Status: ' + s.status; }
+        }
+    }
+
+    function showBid(b) {
+        $('auctionPlayerId').value = b.auctionPlayerId;
+        $('player').innerText = b.playerName;
+        $('amount').innerText = fmt(b.amount);
+        leader = b.teamName;
+        $('team').innerHTML = 'Highest bidder: ' + pill(b.teamName);
+        $('bidAmount').value = b.nextMinBid;
+        endsAt = b.endsAtMillis;
+        setBanner();
+        if ($('log').querySelector('.sub')) $('log').innerHTML = '';
+        const row = document.createElement('div');
+        row.className = 'row';
+        row.innerHTML = '<span>' + pill(b.teamName) + '</span><b>' + fmt(b.amount) + '</b><span class="sub">'
+            + new Date().toLocaleTimeString() + '</span>';
+        $('log').prepend(row);
+    }
+
+    function showResult(r) {
+        endsAt = 0; $('timer').innerText = ''; $('timer').classList.remove('urgent');
+        const b = $('banner');
+        if (r.status === 'SOLD') { b.className = 'banner sold'; b.innerText = '🔨 ' + r.playerName + ' SOLD to ' + r.soldToTeam + ' for ' + fmt(r.soldPrice); }
+        else { b.className = 'banner out'; b.innerText = r.playerName + ' UNSOLD'; }
+        if (myTeam) loadMyTeam();
+        if (!$('adminCard').classList.contains('hidden')) loadPlayers();
+    }
+
+    setInterval(() => {
+        if (endsAt > 0) {
+            const s = Math.max(0, Math.round((endsAt - Date.now()) / 1000));
+            $('timer').innerText = '⏱ ' + s + 's left';
+            $('timer').classList.toggle('urgent', s <= 10);
+        }
+    }, 500);
+
+    async function placeBid() {
+        const res = await fetch('/bids', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token() },
+            body: JSON.stringify({
+                auctionPlayerId: Number($('auctionPlayerId').value),
+                amount: Number($('bidAmount').value),
+                idempotencyKey: 'bid-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8)
+            })
+        });
+        const data = await res.json().catch(() => ({}));
+        const el = $('bidMsg');
+        el.className = res.ok ? 'ok' : 'error';
+        el.innerText = res.ok ? 'Bid accepted' : (data.message || 'Error ' + res.status);
     }
 
     showUser();

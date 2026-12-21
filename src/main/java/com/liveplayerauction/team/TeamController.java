@@ -2,6 +2,7 @@ package com.liveplayerauction.team;
 
 import com.liveplayerauction.team.dto.TeamRequest;
 import com.liveplayerauction.team.dto.TeamResponse;
+import org.springframework.security.core.Authentication;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
@@ -47,5 +48,10 @@ public class TeamController {
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         teamService.delete(id);
         return ResponseEntity.noContent().build();
+    }
+    @GetMapping("/me")
+    @PreAuthorize("hasRole('TEAM_OWNER')")
+    public TeamResponse myTeam(Authentication authentication) {
+        return teamService.getByOwnerEmail(authentication.getName());
     }
 }

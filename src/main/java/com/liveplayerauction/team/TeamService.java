@@ -95,4 +95,11 @@ public class TeamService {
                 t.getTotalBudget(), t.getRemainingBudget(),
                 t.getMaxSquad(), t.getMaxForeign());
     }
+    @Transactional(readOnly = true)
+    public TeamResponse getByOwnerEmail(String email) {
+        Team team = teamRepository.findByOwnerEmail(email)
+                .orElseThrow(() -> new NoSuchElementException("You do not own a team"));
+        return toResponse(team);
+    }
+
 }
