@@ -12,6 +12,9 @@
         .error { color: #ef4444; }
         .ok { color: #22c55e; }
         .hidden { display: none; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        td, th { padding: 6px; border-bottom: 1px solid #334155; text-align: left; font-size: 14px; }
+        .small { padding: 5px; width: auto; margin: 0; }
     </style>
 </head>
 <body>
@@ -30,17 +33,29 @@
     <button onclick="logout()">Logout</button>
 </div>
 
+<div class="card hidden" id="adminCard">
+    <h3>Admin controls</h3>
+    <label>Auction id</label>
+    <input id="auctionId" value="1">
+    <button onclick="startAuction()">Start auction</button>
+    <button onclick="loadPlayers()">Show players in this auction</button>
+    <table id="playersTable"></table>
+    <div id="adminMsg"></div>
+</div>
+
 <script>
+    function token() { return localStorage.getItem('token'); }
+
     function showUser() {
-        const token = localStorage.getItem('token');
-        if (token) {
-            document.getElementById('loginCard').classList.add('hidden');
-            document.getElementById('userCard').classList.remove('hidden');
+        const role = localStorage.getItem('role');
+        const loggedIn = !!token();
+        document.getElementById('loginCard').classList.toggle('hidden', loggedIn);
+        document.getElementById('userCard').classList.toggle('hidden', !loggedIn);
+        document.getElementById('adminCard').classList.toggle('hidden',
+            !(role === 'ADMIN' || role === 'AUCTIONEER'));
+        if (loggedIn) {
             document.getElementById('who').innerText =
-                'Logged in as ' + localStorage.getItem('email') + ' (' + localStorage.getItem('role') + ')';
-        } else {
-            document.getElementById('loginCard').classList.remove('hidden');
-            document.getElementById('userCard').classList.add('hidden');
+                'Logged in as ' + localStorage.getItem('email') + ' (' + role + ')';
         }
     }
 
@@ -65,9 +80,46 @@
         }
     }
 
-    function logout() {
-        localStorage.clear();
-        showUser();
+    function logout() { localStorage.clear(); showUser(); }
+
+    async function api(method, url) {
+        const res = await fetch(url, { method, headers: { 'Authorization': 'Bearer ' + token() } });
+        const data = await res.json().catch(() => ({}));
+        return { ok: res.ok, status: res.status, data };
+    }
+
+    function say(text, good) {
+        const el = document.getElementById('adminMsg');
+        el.className = good ? 'ok' : 'error';
+        el.innerText = text;
+    }
+
+    async function startAuction() {
+        const id = document.getElementById('auctionId').value;
+        const r = await api('POST', '/auctions/' + id + '/start');
+        say(r.ok ? 'Auction is LIVE' : (r.data.message || 'Error ' + r.status), r.ok);
+    }
+
+    async function loadPlayers() {
+        const id = document.getElementById('auctionId').value;
+        const r = await api('GET', '/auctions/' + id + '/players');
+        const t = document.getElementById('playersTable');
+        if (!r.ok) { t.innerHTML = ''; say(r.data.message || 'Error ' + r.status, false); return; }
+        let html = '<tr><th>#</th><th>Player</th><th>Status</th><th></th></tr>';
+        r.data.forEach(p => {
+            const btn = p.status === 'PENDING'
+                ? '<button class="small" onclick="openPlayer(' + p.id + ')">Open</button>' : '';
+            html += '<tr><td>' + p.orderNo + '</td><td>' + p.playerName + '</td><td>' + p.status
+                + (p.soldToTeam ? ' to ' + p.soldToTeam + ' (' + p.soldPrice + ')' : '')
+                + '</td><td>' + btn + '</td></tr>';
+        });
+        t.innerHTML = html;
+    }
+
+    async function openPlayer(auctionPlayerId) {
+        const r = await api('POST', '/auctions/players/' + auctionPlayerId + '/open');
+        say(r.ok ? 'Player is LIVE' : (r.data.message || 'Error ' + r.status), r.ok);
+        loadPlayers();
     }
 
     showUser();
