@@ -14,6 +14,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import com.liveplayerauction.auction.dto.LiveStateResponse;
+
 
 import java.util.List;
 
@@ -66,5 +68,8 @@ public class AuctionController {
     public AuctionPlayerResponse openPlayer(@PathVariable Long auctionPlayerId) {
         return auctionService.openPlayer(auctionPlayerId);
     }
-
+    @GetMapping("/players/{auctionPlayerId}/live")
+    public LiveStateResponse liveState(@PathVariable Long auctionPlayerId) {
+        return auctionService.liveState(auctionPlayerId);
+    }
 }

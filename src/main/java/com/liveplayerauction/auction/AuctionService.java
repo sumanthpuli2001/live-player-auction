@@ -25,6 +25,8 @@ public class AuctionService {
     private final AuctionPlayerRepository auctionPlayerRepository;
     private final PlayerRepository playerRepository;
     private final RedisBidRepository redisBidRepository;
+    private final com.liveplayerauction.team.TeamRepository teamRepository;
+
 
     public AuctionResponse create(AuctionRequest request) {
         Auction auction = Auction.builder()
@@ -131,4 +133,26 @@ public class AuctionService {
                 ap.getSoldToTeam() == null ? null : ap.getSoldToTeam().getName(),
                 ap.getEndsAt());
     }
+    @Transactional(readOnly = true)
+    public com.liveplayerauction.auction.dto.LiveStateResponse liveState(Long auctionPlayerId) {
+        AuctionPlayer ap = auctionPlayerRepository.findById(auctionPlayerId)
+                .orElseThrow(() -> new NoSuchElementException(
+                        "Auction player not found with id " + auctionPlayerId));
+        LiveBidState s = redisBidRepository.get(auctionPlayerId);
+        if (s == null) {
+            return new com.liveplayerauction.auction.dto.LiveStateResponse(
+                    ap.getId(), ap.getPlayer().getName(), ap.getStatus().name(),
+                    ap.getSoldPrice() == null ? 0 : ap.getSoldPrice(), null,
+                    ap.getSoldToTeam() == null ? null : ap.getSoldToTeam().getName(),
+                    ap.getPlayer().getBasePrice(), 0);
+        }
+        String teamName = s.highestTeamId() == 0 ? null
+                : teamRepository.findById(s.highestTeamId()).map(t -> t.getName()).orElse(null);
+        return new com.liveplayerauction.auction.dto.LiveStateResponse(
+                ap.getId(), ap.getPlayer().getName(), ap.getStatus().name(),
+                s.highestBid(), s.highestTeamId() == 0 ? null : s.highestTeamId(),
+                teamName, s.nextMinBid(), s.endsAtMillis());
+    }
+
+
 }
