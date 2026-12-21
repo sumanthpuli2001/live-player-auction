@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Live Player Auction</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 20px; }
+        h1 { text-align: center; }
+        .card { background: #1e293b; border-radius: 10px; padding: 20px; max-width: 500px; margin: 15px auto; }
+        input, button { padding: 10px; margin: 5px 0; width: 100%; box-sizing: border-box; }
+        button { background: #3b82f6; color: white; border: none; cursor: pointer; border-radius: 5px; }
+        .error { color: #ef4444; }
+        .ok { color: #22c55e; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+<h1>Live Player Auction</h1>
+
+<div class="card" id="loginCard">
+    <h3>Login</h3>
+    <input id="email" placeholder="Email">
+    <input id="password" type="password" placeholder="Password">
+    <button onclick="login()">Login</button>
+    <div id="loginMsg" class="error"></div>
+</div>
+
+<div class="card hidden" id="userCard">
+    <div id="who" class="ok"></div>
+    <button onclick="logout()">Logout</button>
+</div>
+
+<script>
+    function showUser() {
+        const token = localStorage.getItem('token');
+        if (token) {
+            document.getElementById('loginCard').classList.add('hidden');
+            document.getElementById('userCard').classList.remove('hidden');
+            document.getElementById('who').innerText =
+                'Logged in as ' + localStorage.getItem('email') + ' (' + localStorage.getItem('role') + ')';
+        } else {
+            document.getElementById('loginCard').classList.remove('hidden');
+            document.getElementById('userCard').classList.add('hidden');
+        }
+    }
+
+    async function login() {
+        const res = await fetch('/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                email: document.getElementById('email').value.trim(),
+                password: document.getElementById('password').value
+            })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+            localStorage.setItem('token', data.token);
+            localStorage.setItem('email', data.email);
+            localStorage.setItem('role', data.role);
+            document.getElementById('loginMsg').innerText = '';
+            showUser();
+        } else {
+            document.getElementById('loginMsg').innerText = data.message || 'Login failed';
+        }
+    }
+
+    function logout() {
+        localStorage.clear();
+        showUser();
+    }
+
+    showUser();
+</script>
+</body>
+</html>
