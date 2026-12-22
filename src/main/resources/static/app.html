@@ -221,6 +221,7 @@
                 $('status').innerText = '· connected';
                 client.subscribe('/topic/auction/' + auctionId + '/bid', m => showBid(JSON.parse(m.body)));
                 client.subscribe('/topic/auction/' + auctionId + '/result', m => showResult(JSON.parse(m.body)));
+                client.subscribe('/topic/auction/' + auctionId + '/open', m => showOpen(JSON.parse(m.body)));
             },
             onWebSocketClose: () => $('status').innerText = '· reconnecting...'
         });
@@ -258,6 +259,19 @@
             else if (s.status === 'UNSOLD') { b.className = 'banner out'; b.innerText = 'UNSOLD'; }
             else { b.className = 'banner out'; b.innerText = 'Status: ' + s.status; }
         }
+    }
+
+    function showOpen(o) {
+        $('auctionPlayerId').value = o.auctionPlayerId;
+        $('player').innerText = o.playerName;
+        $('amount').innerText = 'No bids yet';
+        $('team').innerHTML = 'Base price ' + fmt(o.basePrice);
+        $('bidAmount').value = o.basePrice;
+        $('banner').className = 'banner';
+        $('log').innerHTML = '<div class="sub">No bids yet</div>';
+        leader = null;
+        endsAt = o.endsAtMillis;
+        $('bidMsg').innerText = '';
     }
 
     function showBid(b) {

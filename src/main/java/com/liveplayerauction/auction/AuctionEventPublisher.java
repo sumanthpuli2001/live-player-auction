@@ -1,6 +1,7 @@
 package com.liveplayerauction.auction;
 
 import com.liveplayerauction.auction.dto.BidEvent;
+import com.liveplayerauction.auction.dto.OpenEvent;
 import com.liveplayerauction.auction.dto.ResultEvent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -18,5 +19,8 @@ public class AuctionEventPublisher {
 
     public void publishResult(Long auctionId, ResultEvent event) {
         messagingTemplate.convertAndSend("/topic/auction/" + auctionId + "/result", event);
+    }
+    public void publishOpen(Long auctionId, OpenEvent event) {
+        messagingTemplate.convertAndSend("/topic/auction/" + auctionId + "/open", event);
     }
 }

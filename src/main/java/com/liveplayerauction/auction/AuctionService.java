@@ -26,7 +26,7 @@ public class AuctionService {
     private final PlayerRepository playerRepository;
     private final RedisBidRepository redisBidRepository;
     private final com.liveplayerauction.team.TeamRepository teamRepository;
-
+    private final AuctionEventPublisher eventPublisher;
 
     public AuctionResponse create(AuctionRequest request) {
         Auction auction = Auction.builder()
@@ -108,6 +108,9 @@ public class AuctionService {
         auctionPlayerRepository.save(ap);
 
         redisBidRepository.open(ap.getId(), ap.getPlayer().getBasePrice(), endsAt.toEpochMilli());
+        eventPublisher.publishOpen(auctionId, new com.liveplayerauction.auction.dto.OpenEvent(
+                ap.getId(), ap.getPlayer().getName(),
+                ap.getPlayer().getBasePrice(), endsAt.toEpochMilli()));
         return toPlayerResponse(ap);
     }
 
