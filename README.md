@@ -50,3 +50,15 @@ JUnit + Mockito unit tests for auth, team and bid rules.
 
 ## Roadmap
 Kafka events, Docker Compose, k6 load test.
+
+
+## Screenshots
+
+### Admin window
+![Admin](docs/admin.png)
+
+### Team owner 1 (Mumbai Kings)
+![Owner 1](docs/owner1.png)
+
+### Team owner 2 (Chennai Stars)
+![Owner 2](docs/owner2.png)
