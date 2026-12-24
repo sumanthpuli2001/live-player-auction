@@ -1,80 +1,94 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Live Player Auction</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap">
     <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7/bundles/stomp.umd.min.js"></script>
     <style>
-        :root { --bg:#0b1220; --card:#131c2e; --line:#243049; --text:#e5e7eb; --muted:#94a3b8;
-            --blue:#3b82f6; --green:#22c55e; --red:#ef4444; --gold:#facc15; }
-        * { box-sizing: border-box; }
-        body { margin:0; font-family: 'Segoe UI', Arial, sans-serif; background: var(--bg); color: var(--text); }
+        :root { --team:#c8102e; --ink:#10203a; --muted:#5d6b82; --bg:#eef1f6; --line:#dbe1ea; --blue:#1d4ed8;
+            --display:'Barlow Condensed','Arial Narrow',sans-serif; }
+        * { box-sizing:border-box; }
+        body { margin:0; font:15px/1.5 Inter,'Segoe UI',Arial,sans-serif; background:var(--bg); color:var(--ink); }
         header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;
-            padding:14px 28px; background: linear-gradient(90deg,#1e3a8a,#312e81); }
-        header h1 { margin:0; font-size:22px; letter-spacing:.5px; }
-        .chip { background:rgba(255,255,255,.15); padding:6px 12px; border-radius:20px; font-size:14px; margin-left:6px; }
-        .wrap { max-width:1000px; margin:20px auto; padding:0 16px; }
-        .grid { display:grid; grid-template-columns: 1.4fr 1fr; gap:16px; }
-        @media (max-width:800px){ .grid { grid-template-columns:1fr; } }
-        .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; margin-bottom:16px; }
-        .card h3 { margin:0 0 12px; font-size:15px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; }
-        input { width:100%; padding:11px; margin:5px 0 10px; border-radius:8px; border:1px solid var(--line);
-            background:#0b1220; color:var(--text); font-size:15px; }
-        button { width:100%; padding:11px; border:none; border-radius:8px; background:var(--blue); color:#fff;
-            font-size:15px; cursor:pointer; }
-        button:hover { filter:brightness(1.1); }
-        button.small { width:auto; padding:5px 12px; font-size:13px; }
-        button.ghost { background:transparent; border:1px solid var(--line); }
-        .hidden { display:none; }
-        .ok { color:var(--green); } .error { color:var(--red); }
-        .player { font-size:26px; font-weight:700; }
-        .price { font-size:54px; font-weight:800; color:var(--green); line-height:1.1; }
+            padding:12px 28px; background:var(--ink); color:#fff; border-bottom:4px solid var(--team); }
+        h1 { margin:0; font:700 28px var(--display); }
+        #userBar { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+        .chip { padding:4px 12px; border-radius:6px; background:rgba(255,255,255,.12); font-size:14px; }
+        .wrap { max-width:1140px; margin:24px auto; padding:0 16px; }
+        .grid { display:grid; grid-template-columns:1.5fr 1fr; gap:20px; align-items:start; }
+        @media (max-width:850px){ .grid { grid-template-columns:1fr; } }
+        .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:22px; margin-bottom:20px; }
+        h3 { margin:0 0 14px; font-size:17px; }
+        .stage { background:var(--ink); color:#fff; border:0; border-top:6px solid var(--team); min-height:300px; }
+        .stage h3 { display:flex; justify-content:space-between; font-size:14px; color:#aab8d0; font-weight:500; }
+        .player { font:700 44px/1.1 var(--display); }
+        .price { font:700 96px/1.05 var(--display); color:#ffd23f; font-variant-numeric:tabular-nums; }
+        .stage .sub { color:#aab8d0; }
+        .track { height:6px; margin-top:18px; border-radius:3px; background:rgba(255,255,255,.14); overflow:hidden; }
+        #bar { height:100%; width:0; background:#ffd23f; }
+        .timer { font:700 30px var(--display); margin-top:6px; min-height:36px; }
+        .timer.urgent { color:#ff6b6b; }
         .sub { color:var(--muted); font-size:14px; }
-        .timer { font-size:30px; font-weight:700; color:var(--gold); margin-top:8px; }
-        .timer.urgent { color:var(--red); }
-        .banner { margin-top:12px; padding:10px 14px; border-radius:10px; font-weight:600; display:none; }
-        .banner.lead { display:block; background:rgba(34,197,94,.15); color:var(--green); }
-        .banner.out { display:block; background:rgba(239,68,68,.15); color:var(--red); }
-        .banner.sold { display:block; background:rgba(250,204,21,.15); color:var(--gold); font-size:18px; }
-        .team-pill { display:inline-block; padding:3px 10px; border-radius:14px; font-weight:600; font-size:14px; }
-        .row { display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); font-size:14px; }
-        table { width:100%; border-collapse:collapse; }
-        td, th { padding:8px 4px; border-bottom:1px solid var(--line); text-align:left; font-size:14px; }
-        th { color:var(--muted); font-weight:600; }
-        .live-dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--red); margin-right:6px; }
+        .banner { display:none; margin-top:12px; padding:11px 14px; border-radius:8px; font-weight:600; }
+        .banner.lead { display:block; background:#dcfce7; color:#14532d; }
+        .banner.out { display:block; background:#fee2e2; color:#8b1c1c; }
+        .banner.sold { display:block; background:#ffd23f; color:var(--ink); font-size:18px; }
+        label { display:block; font-size:13px; color:var(--muted); }
+        input { width:100%; margin:4px 0 14px; padding:11px 12px; border:1px solid var(--line); border-radius:8px; font:inherit; color:var(--ink); }
+        button { width:100%; padding:12px; border:1px solid var(--blue); border-radius:8px; background:var(--blue); color:#fff;
+            font:600 15px Inter,'Segoe UI',sans-serif; cursor:pointer; }
+        button:hover { filter:brightness(1.12); }
+        input:focus-visible, button:focus-visible { outline:3px solid #f59e0b; outline-offset:1px; }
+        button.small { width:auto; padding:5px 14px; font-size:13px; }
+        button.ghost { background:transparent; color:var(--blue); }
+        header button.ghost { color:#fff; border-color:rgba(255,255,255,.4); }
+        #bidAmount { font:700 34px var(--display); }
+        .hidden { display:none; }
+        .ok { color:#15803d; } .error { color:#b91c1c; }
+        .team-pill { display:inline-block; padding:2px 10px; border-radius:6px; font-weight:600; font-size:14px; color:#fff; }
+        .row { display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); }
+        .row b { font:700 24px var(--display); }
+        table { width:100%; border-collapse:collapse; margin-top:14px; }
+        td, th { padding:10px 4px; border-bottom:1px solid var(--line); text-align:left; font-size:14px; }
+        th { color:var(--muted); font-weight:500; }
+        .badge { display:inline-block; padding:1px 8px; border-radius:5px; font-size:12px; font-weight:600; background:#e8ecf3; }
+        .badge.LIVE { background:#fee2e2; color:#8b1c1c; } .badge.SOLD { background:#dcfce7; color:#14532d; }
     </style>
 </head>
 <body>
 <header>
-    <h1>🏏 Live Player Auction</h1>
+    <h1>Live Player Auction</h1>
     <div id="userBar" class="hidden">
         <span class="chip" id="chipUser"></span>
         <span class="chip hidden" id="chipTeam"></span>
         <span class="chip hidden" id="chipBudget"></span>
-        <button class="small ghost" style="margin-left:8px;color:#fff" onclick="logout()">Logout</button>
+        <button class="small ghost" onclick="logout()">Log out</button>
     </div>
 </header>
 
 <div class="wrap">
-
-    <div class="card" id="loginCard" style="max-width:400px;margin:40px auto;">
-        <h3>Login</h3>
-        <input id="email" placeholder="Email">
-        <input id="password" type="password" placeholder="Password">
-        <button onclick="login()">Login</button>
+    <div class="card" id="loginCard" style="max-width:400px;margin:60px auto;">
+        <h3>Log in to the auction</h3>
+        <label for="email">Email</label>
+        <input id="email" type="email">
+        <label for="password">Password</label>
+        <input id="password" type="password">
+        <button onclick="login()">Log in</button>
         <div id="loginMsg" class="error" style="margin-top:8px"></div>
     </div>
 
     <div id="mainArea" class="hidden">
         <div class="grid">
             <div>
-                <div class="card">
-                    <h3><span class="live-dot"></span>Live auction <span id="status" class="sub" style="text-transform:none;letter-spacing:0"></span></h3>
+                <div class="card stage">
+                    <h3><span>Now on the block</span><span id="status"></span></h3>
                     <div class="player" id="player">Waiting for a player...</div>
                     <div class="price" id="amount">-</div>
                     <div id="team" class="sub"></div>
+                    <div class="track"><div id="bar"></div></div>
                     <div class="timer" id="timer"></div>
                     <div class="banner" id="banner"></div>
                 </div>
@@ -87,21 +101,21 @@
             <div>
                 <div class="card hidden" id="bidCard">
                     <h3>Place a bid</h3>
-                    <label class="sub">Auction player id</label>
-                    <input id="auctionPlayerId" value="1" onchange="loadLive()">
-                    <label class="sub">Amount (lakh)</label>
-                    <input id="bidAmount" placeholder="Amount in lakh">
+                    <label for="bidAmount">Your bid (lakh)</label>
+                    <input id="bidAmount" inputmode="numeric">
                     <button onclick="placeBid()">Place bid</button>
-                    <div id="bidMsg" style="margin-top:8px"></div>
+                    <div id="bidMsg" style="margin:8px 0"></div>
+                    <label for="auctionPlayerId">Auction player id</label>
+                    <input id="auctionPlayerId" value="1" onchange="loadLive()">
                 </div>
 
                 <div class="card hidden" id="adminCard">
-                    <h3>Admin controls</h3>
-                    <label class="sub">Auction id</label>
+                    <h3>Auction controls</h3>
+                    <label for="auctionId">Auction id</label>
                     <input id="auctionId" value="1">
                     <button onclick="startAuction()">Start auction</button>
                     <button class="ghost" style="margin-top:8px" onclick="loadPlayers()">Show players</button>
-                    <table id="playersTable" style="margin-top:10px"></table>
+                    <table id="playersTable"></table>
                     <div id="adminMsg" style="margin-top:8px"></div>
                 </div>
             </div>
@@ -149,10 +163,11 @@
         const r = await api('GET', '/teams/me');
         if (!r.ok) return;
         myTeam = r.data;
-        $('chipTeam').innerHTML = '🏏 ' + myTeam.name;
+        $('chipTeam').innerText = myTeam.name;
+        document.documentElement.style.setProperty('--team', teamColor(myTeam.name));
         $('chipTeam').style.background = teamColor(myTeam.name);
         $('chipTeam').classList.remove('hidden');
-        $('chipBudget').innerText = '💰 Budget: ' + fmt(myTeam.remainingBudget);
+        $('chipBudget').innerText = 'Purse left: ' + fmt(myTeam.remainingBudget);
         $('chipBudget').classList.remove('hidden');
     }
 
@@ -173,7 +188,7 @@
 
     function logout() {
         if (client) { client.deactivate(); client = null; wsAuction = null; }
-        myTeam = null; $('chipTeam').classList.add('hidden'); $('chipBudget').classList.add('hidden');
+        myTeam = null; document.documentElement.style.removeProperty('--team'); $('chipTeam').classList.add('hidden'); $('chipBudget').classList.add('hidden');
         localStorage.clear(); showUser();
     }
 
@@ -197,8 +212,8 @@
         let html = '<tr><th>#</th><th>Player</th><th>Status</th><th></th></tr>';
         r.data.forEach(p => {
             const btn = p.status === 'PENDING' ? '<button class="small" onclick="openPlayer(' + p.id + ')">Open</button>' : '';
-            html += '<tr><td>' + p.orderNo + '</td><td>' + p.playerName + '</td><td>' + p.status
-                + (p.soldToTeam ? ' → ' + p.soldToTeam + ' (' + fmt(p.soldPrice) + ')' : '') + '</td><td>' + btn + '</td></tr>';
+            html += '<tr><td>' + p.orderNo + '</td><td>' + p.playerName + '</td><td><span class="badge ' + p.status + '">' + p.status + '</span>'
+                + (p.soldToTeam ? ' ' + p.soldToTeam + ' (' + fmt(p.soldPrice) + ')' : '') + '</td><td>' + btn + '</td></tr>';
         });
         t.innerHTML = html;
     }
@@ -218,12 +233,12 @@
         client = new StompJs.Client({
             webSocketFactory: () => new SockJS('/ws'), reconnectDelay: 3000,
             onConnect: () => {
-                $('status').innerText = '· connected';
+                $('status').innerText = 'Connected';
                 client.subscribe('/topic/auction/' + auctionId + '/bid', m => showBid(JSON.parse(m.body)));
                 client.subscribe('/topic/auction/' + auctionId + '/result', m => showResult(JSON.parse(m.body)));
                 client.subscribe('/topic/auction/' + auctionId + '/open', m => showOpen(JSON.parse(m.body)));
             },
-            onWebSocketClose: () => $('status').innerText = '· reconnecting...'
+            onWebSocketClose: () => $('status').innerText = 'Reconnecting...'
         });
         client.activate();
     }
@@ -231,8 +246,8 @@
     function setBanner() {
         const b = $('banner');
         if (!myTeam || !leader) { b.className = 'banner'; return; }
-        if (leader === myTeam.name) { b.className = 'banner lead'; b.innerText = '✅ You are the highest bidder'; }
-        else { b.className = 'banner out'; b.innerText = '⚠️ You were outbid. Bid again!'; }
+        if (leader === myTeam.name) { b.className = 'banner lead'; b.innerText = 'You are the highest bidder'; }
+        else { b.className = 'banner out'; b.innerText = 'You were outbid. Bid again.'; }
     }
 
     async function loadLive() {
@@ -251,11 +266,11 @@
             $('bidAmount').value = s.nextMinBid;
             setBanner();
         } else {
-            endsAt = 0; $('timer').innerText = '';
+            endsAt = 0; $('timer').innerText = ''; $('bar').style.width = '0';
             $('amount').innerText = s.highestBid > 0 ? fmt(s.highestBid) : '-';
             $('team').innerText = '';
             const b = $('banner');
-            if (s.status === 'SOLD') { b.className = 'banner sold'; b.innerText = '🔨 SOLD to ' + s.highestTeamName; }
+            if (s.status === 'SOLD') { b.className = 'banner sold'; b.innerText = 'SOLD to ' + s.highestTeamName; }
             else if (s.status === 'UNSOLD') { b.className = 'banner out'; b.innerText = 'UNSOLD'; }
             else { b.className = 'banner out'; b.innerText = 'Status: ' + s.status; }
         }
@@ -292,9 +307,9 @@
     }
 
     function showResult(r) {
-        endsAt = 0; $('timer').innerText = ''; $('timer').classList.remove('urgent');
+        endsAt = 0; $('timer').innerText = ''; $('timer').classList.remove('urgent'); $('bar').style.width = '0';
         const b = $('banner');
-        if (r.status === 'SOLD') { b.className = 'banner sold'; b.innerText = '🔨 ' + r.playerName + ' SOLD to ' + r.soldToTeam + ' for ' + fmt(r.soldPrice); }
+        if (r.status === 'SOLD') { b.className = 'banner sold'; b.innerText = r.playerName + ' SOLD to ' + r.soldToTeam + ' for ' + fmt(r.soldPrice); }
         else { b.className = 'banner out'; b.innerText = r.playerName + ' UNSOLD'; }
         if (myTeam) loadMyTeam();
         if (!$('adminCard').classList.contains('hidden')) loadPlayers();
@@ -303,7 +318,8 @@
     setInterval(() => {
         if (endsAt > 0) {
             const s = Math.max(0, Math.round((endsAt - Date.now()) / 1000));
-            $('timer').innerText = '⏱ ' + s + 's left';
+            $('timer').innerText = s + 's left';
+            $('bar').style.width = Math.min(100, s / 60 * 100) + '%';
             $('timer').classList.toggle('urgent', s <= 10);
         }
     }, 500);
