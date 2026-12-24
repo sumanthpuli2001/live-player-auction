@@ -16,6 +16,7 @@ import java.time.Instant;
 public class AuctionClosingService {
 
     private final AuctionPlayerRepository auctionPlayerRepository;
+    private final AuctionRepository auctionRepository;
     private final TeamRepository teamRepository;
     private final RedisBidRepository redisBidRepository;
     private final AuctionEventPublisher eventPublisher;
@@ -62,7 +63,16 @@ public class AuctionClosingService {
         // 4. Remove the live state
         redisBidRepository.delete(auctionPlayerId);
 
-        // 5. Tell every connected screen
-        eventPublisher.publishResult(ap.getAuction().getId(), event);
+        // 5. If no player is waiting any more, the auction is finished
+        Auction auction = ap.getAuction();
+        if (!auctionPlayerRepository.existsByAuctionIdAndStatus(
+                auction.getId(), AuctionPlayerStatus.PENDING)) {
+            auction.setStatus(AuctionStatus.COMPLETED);
+            auctionRepository.save(auction);
+            log.info("Auction {} COMPLETED", auction.getId());
+        }
+
+        // 6. Tell every connected screen
+        eventPublisher.publishResult(auction.getId(), event);
     }
 }
