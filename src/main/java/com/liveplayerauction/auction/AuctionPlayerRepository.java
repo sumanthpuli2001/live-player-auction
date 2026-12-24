@@ -22,6 +22,9 @@ public interface AuctionPlayerRepository extends JpaRepository<AuctionPlayer, Lo
 
     List<AuctionPlayer> findByStatus(AuctionPlayerStatus status);
 
+    // used by the squad API
+    List<AuctionPlayer> findBySoldToTeamIdAndStatus(Long teamId, AuctionPlayerStatus status);
+
     @Query("select count(ap) from AuctionPlayer ap "
             + "where ap.auction.id = :auctionId and ap.soldToTeam.id = :teamId "
             + "and ap.status = com.liveplayerauction.auction.AuctionPlayerStatus.SOLD "

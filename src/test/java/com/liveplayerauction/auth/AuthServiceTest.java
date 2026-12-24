@@ -37,17 +37,17 @@ class AuthServiceTest {
     @Test
     void register_savesUserWithHashedPassword_andReturnsToken() {
         RegisterRequest request =
-                new RegisterRequest("Admin", "admin@test.com", "admin123", Role.ADMIN);
+                new RegisterRequest("Owner", "owner@test.com", "owner123", Role.TEAM_OWNER);
 
-        when(userRepository.existsByEmail("admin@test.com")).thenReturn(false);
-        when(passwordEncoder.encode("admin123")).thenReturn("HASHED");
-        when(jwtService.generateToken("admin@test.com", "ADMIN")).thenReturn("token123");
+        when(userRepository.existsByEmail("owner@test.com")).thenReturn(false);
+        when(passwordEncoder.encode("owner123")).thenReturn("HASHED");
+        when(jwtService.generateToken("owner@test.com", "TEAM_OWNER")).thenReturn("token123");
 
         AuthResponse response = authService.register(request);
 
         assertEquals("token123", response.token());
-        assertEquals("admin@test.com", response.email());
-        assertEquals("ADMIN", response.role());
+        assertEquals("owner@test.com", response.email());
+        assertEquals("TEAM_OWNER", response.role());
         verify(userRepository).save(any(User.class));
     }
 
@@ -62,6 +62,16 @@ class AuthServiceTest {
                 () -> authService.register(request));
 
         assertEquals("Email already registered", ex.getMessage());
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void register_throwsWhenRoleIsAdmin() {
+        RegisterRequest request =
+                new RegisterRequest("Hacker", "hacker@test.com", "secret123", Role.ADMIN);
+
+        assertThrows(IllegalArgumentException.class, () -> authService.register(request));
+
         verify(userRepository, never()).save(any());
     }
 

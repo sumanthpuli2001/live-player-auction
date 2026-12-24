@@ -1,11 +1,10 @@
 package com.liveplayerauction.auth;
 
 import com.liveplayerauction.security.JwtService;
+import com.liveplayerauction.user.Role;
 import com.liveplayerauction.user.User;
 import com.liveplayerauction.user.UserRepository;
 import lombok.RequiredArgsConstructor;
-//import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -20,6 +19,9 @@ public class AuthService {
     public AuthResponse register(RegisterRequest request) {
         if (userRepository.existsByEmail(request.email())) {
             throw new IllegalArgumentException("Email already registered");
+        }
+        if (request.role() == Role.ADMIN) {
+            throw new IllegalArgumentException("ADMIN accounts cannot be self-registered");
         }
 
         User user = User.builder()
